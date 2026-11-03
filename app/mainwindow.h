@@ -23,6 +23,8 @@ class TabBar;
 class Terminal;
 class TitleBar;
 
+class QDBusPendingCallWatcher;
+
 class KHelpMenu;
 class KActionCollection;
 class KStatusNotifierItem;
@@ -89,6 +91,7 @@ Q_SIGNALS:
     void windowClosed();
 
 protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void paintEvent(QPaintEvent *) override;
     void moveEvent(QMoveEvent *) override;
     void changeEvent(QEvent *event) override;
@@ -176,6 +179,8 @@ private:
 
     // get a better value from plasmashell through dbus in wayland case
     QRect m_availableScreenRect;
+    QDBusPendingCallWatcher *m_screenGeometryRequest = nullptr;
+    bool m_reapplyGeometryOnExpose = false;
     void _toggleWindowState();
 
     void slideWindow();
