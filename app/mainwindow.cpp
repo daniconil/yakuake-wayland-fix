@@ -1228,6 +1228,18 @@ void MainWindow::changeEvent(QEvent *event)
     KMainWindow::changeEvent(event);
 }
 
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == windowHandle() && event->type() == QEvent::Expose && m_reapplyGeometryOnExpose && windowHandle()->isExposed() && isVisible()) {
+        // The initial Wayland configure can restore the size from the previous
+        // mapping, overriding geometry requested while the window was hidden.
+        // Reapply once after that configure, not on subsequent user resizes.
+        m_reapplyGeometryOnExpose = false;
+        applyWindowGeometry();
+    }
+    return KMainWindow::eventFilter(watched, event);
+}
+
 bool MainWindow::focusNextPrevChild(bool)
 {
     return false;
@@ -1235,24 +1247,45 @@ bool MainWindow::focusNextPrevChild(bool)
 
 void MainWindow::toggleWindowState()
 {
-    if (m_isWayland) {
+    if (m_screenGeometryRequest) {
+        // A second toggle cancels an opening that is still waiting for Plasma.
+        delete m_screenGeometryRequest;
+        m_screenGeometryRequest = nullptr;
+        return;
+    }
+
+    if (m_isWayland && !isVisible()) {
+        const QString screenName = m_outputOrderWatcher->outputOrder().value(getScreen());
+        if (screenName.isEmpty()) {
+            return;
+        }
+
         auto message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.plasmashell"),
                                                       QStringLiteral("/StrutManager"),
                                                       QStringLiteral("org.kde.PlasmaShell.StrutManager"),
                                                       QStringLiteral("availableScreenRect"));
-        const QString screenName = m_outputOrderWatcher->outputOrder().at(getScreen());
         message.setArguments({screenName});
         QDBusPendingCall call = QDBusConnection::sessionBus().asyncCall(message);
-        QDBusPendingCallWatcher *watcher = new QDBusPendingCallWatcher(call, this);
+        m_screenGeometryRequest = new QDBusPendingCallWatcher(call, this);
 
-        QObject::connect(watcher, &QDBusPendingCallWatcher::finished, this, [=, this]() {
+        connect(m_screenGeometryRequest, &QDBusPendingCallWatcher::finished, this, [this, screenName](QDBusPendingCallWatcher *watcher) {
+            m_screenGeometryRequest = nullptr;
+            watcher->deleteLater();
+
+            // The active output may have changed while the request was pending.
+            if (screenName != m_outputOrderWatcher->outputOrder().value(getScreen())) {
+                toggleWindowState();
+                return;
+            }
+
             QDBusPendingReply<QRect> reply = *watcher;
             m_availableScreenRect = reply.isValid() ? reply.value() : QRect();
-            setWindowGeometry(Settings::width(), Settings::height(), Settings::position());
-            watcher->deleteLater();
-        });
 
-        _toggleWindowState();
+            // Set the target output's geometry before mapping the window. Resizing
+            // it afterwards can race with Wayland's initial configure event and
+            // leave the window clipped to the previous output's dimensions.
+            _toggleWindowState();
+        });
     } else {
         _toggleWindowState();
     }
@@ -1480,6 +1513,11 @@ void MainWindow::xshapeRetractWindow()
 
 void MainWindow::sharedPreOpenWindow()
 {
+    if (m_isWayland) {
+        winId();
+        windowHandle()->installEventFilter(this);
+        m_reapplyGeometryOnExpose = true;
+    }
     applyWindowGeometry();
 
     updateUseTranslucency();
@@ -1505,6 +1543,7 @@ void MainWindow::sharedAfterOpenWindow()
 
 void MainWindow::sharedPreHideWindow()
 {
+    m_reapplyGeometryOnExpose = false;
     disconnect(qGuiApp, &QGuiApplication::focusWindowChanged, this, &MainWindow::wmActiveWindowChanged);
 }
 
