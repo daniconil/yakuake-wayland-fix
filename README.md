@@ -30,14 +30,14 @@ These changes target the Wayland opening path; the existing X11 opening path is 
 
 ## Environment
 
-The reported issue occurred in the following environment:
+The original report and test environment used the Yakuake 26.08 series:
 
 - **Operating system:** CachyOS Linux, Wayland session.
 - **Installed Yakuake:** 26.08.2.
 - **Plasma and KWin:** 6.8.0.
 - **Qt:** 6.12.0.
 
-The installed Yakuake version above describes the reported environment, not the version of this modified source tree. Test builds used upstream master at `0e5cad14994ef315b0c030fb88fc64583ae13074`, first with MR !166, then with the additional Expose handling.
+The same fix is also included in the newer Yakuake 27.03.70 x86_64 Arch Linux package linked below. The package version identifies the newer build; it does not change the version used for the original report. Test builds for the fix used upstream master at `0e5cad14994ef315b0c030fb88fc64583ae13074`, first with MR !166, then with the additional Expose handling.
 
 | Output | Geometry (x, y, width, height) | Scale | Available area |
 | --- | --- | --- | --- |
