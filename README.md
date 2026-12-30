@@ -144,6 +144,12 @@ To uninstall, keep the build directory and run:
 sudo cmake --build build --target uninstall
 ```
 
+## Package
+
+A prebuilt Arch Linux package for x86_64 is available at [`packages/yakuake-27.03.70-1.1-x86_64.pkg.tar.zst`](packages/yakuake-27.03.70-1.1-x86_64.pkg.tar.zst). It is based on Yakuake 27.03.70 and includes the Wayland multi-monitor geometry fix documented above. This is an unofficial local build, not an official KDE or distribution package. Review the package and its dependencies before installing it.
+
+SHA-256: `96b359ef96f9d2d2e4650cb72bba29ffcfd7e33d498237a8940050f747223c46`
+
 ## Upstream and bug reporting
 
 - [Yakuake website](https://apps.kde.org/yakuake)
